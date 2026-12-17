@@ -149,6 +149,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.recallMessage(conversationId, message) }
     }
 
+    fun sendMarkdownCard(conversationId: String) {
+        viewModelScope.launch { repository.sendMarkdownStatusCard(conversationId) }
+    }
+
     fun triggerManualHeartbeat() {
         repository.triggerManualHeartbeat()
     }

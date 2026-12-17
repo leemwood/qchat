@@ -108,6 +108,7 @@ fun ChatScreen(
     onBack: () -> Unit,
     onOpenDetail: () -> Unit,
     onSendMessage: (text: String, imageUri: String?, quoteSender: String?, quoteContent: String?) -> Unit,
+    onSendMarkdownCard: () -> Unit,
     onRecallMessage: (MessageEntity) -> Unit,
     onDeleteMessage: (String) -> Unit
 ) {
@@ -252,6 +253,9 @@ fun ChatScreen(
                         if (!msg.isFromSelf) {
                             inputText = "$inputText@$sender "
                         }
+                    },
+                    onQuickCommandClick = { cmd ->
+                        onSendMessage(cmd, null, null, null)
                     },
                     onLongPress = { selectedMessage = msg }
                 )
@@ -472,10 +476,10 @@ fun ChatScreen(
                         )
                         ChatToolButton(
                             icon = Icons.Filled.SmartToy,
-                            label = "/status",
+                            label = "MD卡片",
                             tint = MaterialTheme.colorScheme.tertiary,
                             onClick = {
-                                onSendMessage("/status", null, null, null)
+                                onSendMarkdownCard()
                                 showPlusPanel = false
                             }
                         )
@@ -562,13 +566,14 @@ fun ChatScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun QQMessageBubbleRow(
     message: MessageEntity,
     isGroupOrChannel: Boolean,
     incomingBg: Color,
     onAvatarLongPress: (String) -> Unit,
+    onQuickCommandClick: (String) -> Unit,
     onLongPress: () -> Unit
 ) {
     Row(
@@ -700,12 +705,49 @@ private fun QQMessageBubbleRow(
                         }
 
                         if (message.imageUri == null || message.content != "[图片]") {
+                            val lines = message.content.lines()
+                            val buttonRegex = Regex("\\[btn:([^\\]]+)]")
+                            val commands = buttonRegex.findAll(message.content).map { it.groupValues[1] }.toList()
+                            val bodyLines = lines.filterNot { it.trim().startsWith("[btn:") }
+                            val cleanBody = bodyLines.joinToString("\n")
+                                .replace("### ", "")
+                                .replace("**", "")
+                                .trim()
+
                             Text(
-                                text = message.content,
+                                text = cleanBody.ifBlank { message.content },
                                 color = if (message.isFromSelf) Color.White else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp
                             )
+
+                            if (commands.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    commands.forEach { cmd ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (message.isFromSelf) {
+                                                Color.White.copy(alpha = 0.22f)
+                                            } else {
+                                                QQBlue.copy(alpha = 0.12f)
+                                            },
+                                            modifier = Modifier.clickable { onQuickCommandClick(cmd) }
+                                        ) {
+                                            Text(
+                                                text = cmd,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (message.isFromSelf) Color.White else QQBlue,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

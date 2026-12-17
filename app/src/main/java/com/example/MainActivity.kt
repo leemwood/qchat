@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
                             onSendMessage = { text, imageUri, qSender, qContent ->
                                 viewModel.sendMessage(convId, text, imageUri, qSender, qContent)
                             },
+                            onSendMarkdownCard = { viewModel.sendMarkdownCard(convId) },
                             onRecallMessage = { msg -> viewModel.recallMessage(convId, msg) },
                             onDeleteMessage = { msgId -> viewModel.deleteMessage(msgId) }
                         )

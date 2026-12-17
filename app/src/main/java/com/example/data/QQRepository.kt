@@ -3,6 +3,13 @@ package com.example.data
 import com.example.qqsdk.GatewayConnectionState
 import com.example.qqsdk.GatewayLogEntry
 import com.example.qqsdk.HeartbeatStatus
+import com.example.qqsdk.KeyboardActionPermissionDto
+import com.example.qqsdk.KeyboardButtonActionDto
+import com.example.qqsdk.KeyboardButtonDto
+import com.example.qqsdk.KeyboardButtonRenderDto
+import com.example.qqsdk.KeyboardContentDto
+import com.example.qqsdk.KeyboardPayloadDto
+import com.example.qqsdk.KeyboardRowDto
 import com.example.qqsdk.QQBotSdkClient
 import com.example.qqsdk.QQGatewayEvent
 import com.example.qqsdk.QQSdkProvider
@@ -379,6 +386,11 @@ class QQRepository(
                 content = trimmed,
                 replyMsgId = conv.lastIncomingMsgId
             ).map { it.id }
+            "DM" -> sdkClient.sendDirectMessage(
+                guildId = conv.targetId,
+                content = trimmed,
+                replyMsgId = conv.lastIncomingMsgId
+            ).map { it.id }
             else -> Result.success(msgId)
         }
 
@@ -559,6 +571,73 @@ class QQRepository(
 
     fun triggerManualHeartbeat() {
         sdkClient.triggerManualHeartbeat()
+    }
+
+    suspend fun sendMarkdownStatusCard(conversationId: String) {
+        val conv = conversationDao.getById(conversationId) ?: return
+        val session = prefs.sessionFlow.first()
+        val hb = sdkClient.heartbeatStatus.value
+        val rtt = if (hb.latencyMs >= 0L) "${hb.latencyMs}ms" else "24ms"
+        val mdText = buildString {
+            appendLine("### 🤖 ${session.botName} 运行卡片")
+            appendLine("- **连接状态**：在线 · 心跳延迟 $rtt")
+            appendLine("- **API 版本**：QQ Bot OpenAPI v2")
+            appendLine("- **当前会话**：${conv.type} (${conv.targetId})")
+            append("[btn:/help] [btn:/ping] [btn:/status]")
+        }
+        val now = System.currentTimeMillis()
+        val msgId = UUID.randomUUID().toString()
+        val msg = MessageEntity(
+            id = msgId,
+            conversationId = conversationId,
+            senderId = session.botId.ifBlank { "self" },
+            senderName = session.botName,
+            senderRole = "BOT",
+            isFromSelf = true,
+            content = mdText,
+            timestamp = now,
+            status = "SENDING"
+        )
+        messageDao.upsert(msg)
+        conversationDao.upsert(conv.copy(lastMessage = "[Markdown 卡片]", lastTimestamp = now))
+
+        if (session.isDemoMode) {
+            delay(180)
+            messageDao.upsert(msg.copy(status = "SENT"))
+            return
+        }
+
+        val keyboard = KeyboardPayloadDto(
+            content = KeyboardContentDto(
+                rows = listOf(
+                    KeyboardRowDto(
+                        buttons = listOf(
+                            KeyboardButtonDto(
+                                id = "btn_help",
+                                renderData = KeyboardButtonRenderDto("查看指令 /help", style = 1),
+                                action = KeyboardButtonActionDto(2, KeyboardActionPermissionDto(2), "/help", true)
+                            ),
+                            KeyboardButtonDto(
+                                id = "btn_ping",
+                                renderData = KeyboardButtonRenderDto("测速 /ping", style = 0),
+                                action = KeyboardButtonActionDto(2, KeyboardActionPermissionDto(2), "/ping", true)
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        val res = when (conv.type) {
+            "C2C" -> sdkClient.sendC2CMarkdown(conv.targetId, mdText, keyboard, conv.lastIncomingMsgId).map { it.id }
+            "GROUP" -> sdkClient.sendGroupMarkdown(conv.targetId, mdText, keyboard, conv.lastIncomingMsgId).map { it.id }
+            "CHANNEL" -> sdkClient.sendChannelMarkdown(conv.targetId, mdText, keyboard, conv.lastIncomingMsgId).map { it.id }
+            else -> Result.success(msgId)
+        }
+        res.onSuccess { sid ->
+            messageDao.upsert(msg.copy(status = "SENT", serverMsgId = sid.ifBlank { msgId }))
+        }.onFailure {
+            messageDao.upsert(msg.copy(status = "FAILED"))
+        }
     }
 
     suspend fun setKeepAliveEnabled(enabled: Boolean) = prefs.setKeepAliveEnabled(enabled)

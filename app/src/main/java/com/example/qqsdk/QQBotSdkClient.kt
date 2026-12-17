@@ -709,6 +709,103 @@ class QQBotSdkClient {
         )
     }
 
+    suspend fun sendC2CMarkdown(
+        openId: String,
+        markdownContent: String,
+        keyboard: KeyboardPayloadDto? = null,
+        replyMsgId: String? = null
+    ): Result<SendV2MessageResponse> = runCatching {
+        ensureFreshToken()
+        val seq = msgSeqCounter.getAndIncrement()
+        appendLog("OUT", "POST /v2/users/$openId/messages (Markdown)", markdownContent.take(60))
+        openApi().sendC2CMessage(
+            openId = openId,
+            body = SendV2MessageRequest(
+                msgType = 2,
+                markdown = MarkdownPayloadDto(content = markdownContent),
+                keyboard = keyboard,
+                msgId = replyMsgId,
+                msgSeq = seq
+            )
+        )
+    }
+
+    suspend fun sendGroupMarkdown(
+        groupOpenId: String,
+        markdownContent: String,
+        keyboard: KeyboardPayloadDto? = null,
+        replyMsgId: String? = null
+    ): Result<SendV2MessageResponse> = runCatching {
+        ensureFreshToken()
+        val seq = msgSeqCounter.getAndIncrement()
+        appendLog("OUT", "POST /v2/groups/$groupOpenId/messages (Markdown)", markdownContent.take(60))
+        openApi().sendGroupMessage(
+            groupOpenId = groupOpenId,
+            body = SendV2MessageRequest(
+                msgType = 2,
+                markdown = MarkdownPayloadDto(content = markdownContent),
+                keyboard = keyboard,
+                msgId = replyMsgId,
+                msgSeq = seq
+            )
+        )
+    }
+
+    suspend fun sendChannelMarkdown(
+        channelId: String,
+        markdownContent: String,
+        keyboard: KeyboardPayloadDto? = null,
+        replyMsgId: String? = null
+    ): Result<ChannelMessageDto> = runCatching {
+        ensureFreshToken()
+        appendLog("OUT", "POST /channels/$channelId/messages (Markdown)", markdownContent.take(60))
+        openApi().sendChannelMessage(
+            channelId = channelId,
+            body = SendChannelMessageRequest(
+                markdown = MarkdownPayloadDto(content = markdownContent),
+                keyboard = keyboard,
+                msgId = replyMsgId
+            )
+        )
+    }
+
+    suspend fun sendDirectMessage(
+        guildId: String,
+        content: String,
+        replyMsgId: String? = null
+    ): Result<ChannelMessageDto> = runCatching {
+        ensureFreshToken()
+        appendLog("OUT", "POST /dms/$guildId/messages", content.take(60))
+        openApi().sendDirectMessage(
+            guildId = guildId,
+            body = SendChannelMessageRequest(content = content, msgId = replyMsgId)
+        )
+    }
+
+    suspend fun addChannelReaction(
+        channelId: String,
+        messageId: String,
+        emojiType: Int = 1,
+        emojiId: String = "4"
+    ): Result<Unit> = runCatching {
+        ensureFreshToken()
+        appendLog("OUT", "PUT /channels/$channelId/messages/$messageId/reactions/$emojiType/$emojiId", "表态")
+        val resp = openApi().addMessageReaction(channelId, messageId, emojiType, emojiId)
+        if (!resp.isSuccessful) error("表态失败 (${resp.code()})")
+    }
+
+    suspend fun pinChannelMessage(channelId: String, messageId: String): Result<Unit> = runCatching {
+        ensureFreshToken()
+        appendLog("OUT", "PUT /channels/$channelId/pins/$messageId", "设为精华消息")
+        val resp = openApi().pinChannelMessage(channelId, messageId)
+        if (!resp.isSuccessful) error("置顶精华失败 (${resp.code()})")
+    }
+
+    suspend fun fetchGuildRoles(guildId: String): Result<List<GuildRoleDto>> = runCatching {
+        ensureFreshToken()
+        openApi().getGuildRoles(guildId).roles
+    }
+
     suspend fun recallC2CMessage(openId: String, messageId: String): Result<Unit> = runCatching {
         ensureFreshToken()
         appendLog("OUT", "DELETE /v2/users/$openId/messages/$messageId", "撤回单聊消息")

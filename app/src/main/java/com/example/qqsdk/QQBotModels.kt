@@ -55,11 +55,57 @@ data class ChannelDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class CreateChannelRequest(
+    val name: String,
+    val type: Int = 0,
+    @Json(name = "sub_type") val subType: Int = 0,
+    val position: Int = 0,
+    @Json(name = "parent_id") val parentId: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class GuildMemberDto(
     val user: UserDto? = null,
     val nick: String? = null,
     val roles: List<String>? = null,
     @Json(name = "joined_at") val joinedAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GuildRoleDto(
+    val id: String = "",
+    val name: String = "",
+    val color: Long = 0L,
+    val hoist: Int = 0,
+    val number: Int = 0,
+    @Json(name = "member_limit") val memberLimit: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class GuildRolesResponse(
+    @Json(name = "guild_id") val guildId: String = "",
+    val roles: List<GuildRoleDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateRoleRequest(
+    val name: String,
+    val color: Long = 0xFF0099FF,
+    val hoist: Int = 1
+)
+
+@JsonClass(generateAdapter = true)
+data class ChannelPermissionDto(
+    @Json(name = "channel_id") val channelId: String = "",
+    @Json(name = "user_id") val userId: String? = null,
+    @Json(name = "role_id") val roleId: String? = null,
+    val permissions: String = "0"
+)
+
+@JsonClass(generateAdapter = true)
+data class UpdateChannelPermissionRequest(
+    val add: String? = null,
+    val remove: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -78,9 +124,101 @@ data class MediaInfoDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class MarkdownParamDto(
+    val key: String,
+    val values: List<String>
+)
+
+@JsonClass(generateAdapter = true)
 data class MarkdownPayloadDto(
     val content: String? = null,
-    @Json(name = "custom_template_id") val customTemplateId: String? = null
+    @Json(name = "custom_template_id") val customTemplateId: String? = null,
+    val params: List<MarkdownParamDto>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardButtonRenderDto(
+    val label: String,
+    @Json(name = "visited_label") val visitedLabel: String? = null,
+    val style: Int = 1 // 0=gray, 1=blue
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardActionPermissionDto(
+    val type: Int = 2 // 0=specified users, 1=admins, 2=all, 3=specified roles
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardButtonActionDto(
+    val type: Int = 2, // 0=link, 1=callback, 2=command
+    val permission: KeyboardActionPermissionDto = KeyboardActionPermissionDto(),
+    val data: String = "",
+    val enter: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardButtonDto(
+    val id: String? = null,
+    @Json(name = "render_data") val renderData: KeyboardButtonRenderDto,
+    val action: KeyboardButtonActionDto
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardRowDto(
+    val buttons: List<KeyboardButtonDto>
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardContentDto(
+    val rows: List<KeyboardRowDto>
+)
+
+@JsonClass(generateAdapter = true)
+data class KeyboardPayloadDto(
+    val id: String? = null,
+    val content: KeyboardContentDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArkObjKvDto(
+    val key: String,
+    val value: String
+)
+
+@JsonClass(generateAdapter = true)
+data class ArkObjDto(
+    @Json(name = "obj_kv") val objKv: List<ArkObjKvDto>
+)
+
+@JsonClass(generateAdapter = true)
+data class ArkKvDto(
+    val key: String,
+    val value: String? = null,
+    val obj: List<ArkObjDto>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArkPayloadDto(
+    @Json(name = "template_id") val templateId: Int,
+    val kv: List<ArkKvDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class EmbedFieldDto(
+    val name: String
+)
+
+@JsonClass(generateAdapter = true)
+data class EmbedThumbnailDto(
+    val url: String
+)
+
+@JsonClass(generateAdapter = true)
+data class EmbedPayloadDto(
+    val title: String? = null,
+    val prompt: String? = null,
+    val thumbnail: EmbedThumbnailDto? = null,
+    val fields: List<EmbedFieldDto>? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -88,6 +226,8 @@ data class SendV2MessageRequest(
     val content: String? = null,
     @Json(name = "msg_type") val msgType: Int = 0, // 0=text, 2=markdown, 3=ark, 4=embed, 7=media
     val markdown: MarkdownPayloadDto? = null,
+    val keyboard: KeyboardPayloadDto? = null,
+    val ark: ArkPayloadDto? = null,
     val media: MediaInfoDto? = null,
     @Json(name = "msg_id") val msgId: String? = null,
     @Json(name = "event_id") val eventId: String? = null,
@@ -118,6 +258,9 @@ data class UploadMediaResponse(
 data class SendChannelMessageRequest(
     val content: String? = null,
     val markdown: MarkdownPayloadDto? = null,
+    val keyboard: KeyboardPayloadDto? = null,
+    val ark: ArkPayloadDto? = null,
+    val embed: EmbedPayloadDto? = null,
     val image: String? = null,
     @Json(name = "msg_id") val msgId: String? = null,
     @Json(name = "event_id") val eventId: String? = null
@@ -134,6 +277,37 @@ data class CreateDmResponse(
     @Json(name = "guild_id") val guildId: String = "",
     @Json(name = "channel_id") val channelId: String = "",
     @Json(name = "create_time") val createTime: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateAnnounceRequest(
+    @Json(name = "channel_id") val channelId: String? = null,
+    @Json(name = "message_id") val messageId: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class AnnounceDto(
+    @Json(name = "guild_id") val guildId: String = "",
+    @Json(name = "channel_id") val channelId: String = "",
+    @Json(name = "message_id") val messageId: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class ScheduleDto(
+    val id: String = "",
+    val name: String = "",
+    val description: String? = null,
+    @Json(name = "start_timestamp") val startTimestamp: String = "",
+    @Json(name = "end_timestamp") val endTimestamp: String = "",
+    @Json(name = "jump_channel_id") val jumpChannelId: String? = null,
+    @Json(name = "remind_type") val remindType: String = "0"
+)
+
+@JsonClass(generateAdapter = true)
+data class AudioControlRequest(
+    @Json(name = "audio_url") val audioUrl: String? = null,
+    val text: String? = null,
+    val status: Int = 0 // 0=START, 1=PAUSE, 2=RESUME, 3=STOP
 )
 
 @JsonClass(generateAdapter = true)
