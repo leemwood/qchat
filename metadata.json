@@ -1,0 +1,6 @@
+{
+  "name": "QChat",
+  "description": "仿QQ界面与交互的聊天社交应用，接入QQ官方机器人API v2，支持AppID/Key与扫码登录、消息收发、群聊、好友管理及QQ频道。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
