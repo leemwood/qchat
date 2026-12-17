@@ -74,6 +74,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.SessionState
 import com.example.qqsdk.GatewayConnectionState
+import com.example.qqsdk.HeartbeatStatus
 import com.example.ui.theme.QQBlue
 import com.example.ui.theme.QQBusyOrange
 import com.example.ui.theme.QQChannelAccent
@@ -197,6 +198,7 @@ fun QQTopBar(
     title: String,
     session: SessionState,
     connectionState: GatewayConnectionState,
+    heartbeatStatus: HeartbeatStatus = HeartbeatStatus(),
     onAvatarClick: () -> Unit,
     onAddFriendClick: () -> Unit,
     onNewGroupClick: () -> Unit,
@@ -214,11 +216,12 @@ fun QQTopBar(
         GatewayConnectionState.Disconnected -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val rttBadge = if (heartbeatStatus.latencyMs >= 0L) " · ${heartbeatStatus.latencyMs}ms ♥" else ""
     val statusSubtext = when (connectionState) {
-        is GatewayConnectionState.Connected -> "${session.onlineStatus} · API v2 已连接"
-        is GatewayConnectionState.DemoMode -> "${session.onlineStatus} · 本地沙盒"
+        is GatewayConnectionState.Connected -> "${session.onlineStatus} · API v2$rttBadge"
+        is GatewayConnectionState.DemoMode -> "${session.onlineStatus} · 沙盒保活$rttBadge"
         is GatewayConnectionState.Connecting -> "网关连接中..."
-        is GatewayConnectionState.Reconnecting -> "重连中..."
+        is GatewayConnectionState.Reconnecting -> "重连中 (#${heartbeatStatus.reconnectAttempts})..."
         is GatewayConnectionState.Error -> "连接异常"
         GatewayConnectionState.Disconnected -> "未连接"
     }

@@ -23,7 +23,8 @@ data class SessionState(
     val botAvatar: String? = null,
     val onlineStatus: String = "在线",
     val userBio: String = "QQ Bot API v2 · 随时响应每一条消息",
-    val darkTheme: Boolean = false
+    val darkTheme: Boolean = false,
+    val keepAliveEnabled: Boolean = false
 )
 
 class SessionPreferences(private val context: Context) {
@@ -40,6 +41,7 @@ class SessionPreferences(private val context: Context) {
         val ONLINE_STATUS = stringPreferencesKey("online_status")
         val USER_BIO = stringPreferencesKey("user_bio")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val KEEP_ALIVE_ENABLED = booleanPreferencesKey("keep_alive_enabled")
     }
 
     val sessionFlow: Flow<SessionState> = context.dataStore.data.map { prefs ->
@@ -54,7 +56,8 @@ class SessionPreferences(private val context: Context) {
             botAvatar = prefs[Keys.BOT_AVATAR],
             onlineStatus = prefs[Keys.ONLINE_STATUS] ?: "在线",
             userBio = prefs[Keys.USER_BIO] ?: "QQ Bot API v2 · 随时响应每一条消息",
-            darkTheme = prefs[Keys.DARK_THEME] ?: false
+            darkTheme = prefs[Keys.DARK_THEME] ?: false,
+            keepAliveEnabled = prefs[Keys.KEEP_ALIVE_ENABLED] ?: false
         )
     }
 
@@ -91,10 +94,15 @@ class SessionPreferences(private val context: Context) {
         context.dataStore.edit { it[Keys.DARK_THEME] = enabled }
     }
 
+    suspend fun setKeepAliveEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.KEEP_ALIVE_ENABLED] = enabled }
+    }
+
     suspend fun clearSessionKeepCredentials() {
         context.dataStore.edit { prefs ->
             prefs[Keys.IS_LOGGED_IN] = false
             prefs[Keys.IS_DEMO_MODE] = false
+            prefs[Keys.KEEP_ALIVE_ENABLED] = false
         }
     }
 }

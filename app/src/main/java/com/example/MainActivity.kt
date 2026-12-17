@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -45,7 +46,15 @@ class MainActivity : ComponentActivity() {
             val session by viewModel.sessionState.collectAsStateWithLifecycle()
             val loginUiState by viewModel.loginUiState.collectAsStateWithLifecycle()
             val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+            val heartbeatStatus by viewModel.heartbeatStatus.collectAsStateWithLifecycle()
             val gatewayLogs by viewModel.gatewayLogs.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+
+            LaunchedEffect(session.isLoggedIn, session.keepAliveEnabled) {
+                if (session.isLoggedIn && session.keepAliveEnabled) {
+                    runCatching { com.example.qqsdk.QQHeartbeatService.start(context) }
+                }
+            }
 
             QChatTheme(darkTheme = session.darkTheme) {
                 val navController = rememberNavController()
@@ -168,6 +177,7 @@ class MainActivity : ComponentActivity() {
                             onSendMessage = { text, imageUri, qSender, qContent ->
                                 viewModel.sendMessage(convId, text, imageUri, qSender, qContent)
                             },
+                            onRecallMessage = { msg -> viewModel.recallMessage(convId, msg) },
                             onDeleteMessage = { msgId -> viewModel.deleteMessage(msgId) }
                         )
                     }
@@ -197,7 +207,9 @@ class MainActivity : ComponentActivity() {
                     composable(QChatRoutes.GATEWAY_LOGS) {
                         GatewayLogsScreen(
                             connectionState = connectionState,
+                            heartbeatStatus = heartbeatStatus,
                             logs = gatewayLogs,
+                            onTriggerHeartbeat = { viewModel.triggerManualHeartbeat() },
                             onBack = { navController.popBackStack() }
                         )
                     }

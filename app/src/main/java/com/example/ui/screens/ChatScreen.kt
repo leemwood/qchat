@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Mood
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -107,6 +108,7 @@ fun ChatScreen(
     onBack: () -> Unit,
     onOpenDetail: () -> Unit,
     onSendMessage: (text: String, imageUri: String?, quoteSender: String?, quoteContent: String?) -> Unit,
+    onRecallMessage: (MessageEntity) -> Unit,
     onDeleteMessage: (String) -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -521,6 +523,23 @@ fun ChatScreen(
                     Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, tint = QQBlue)
                     Spacer(modifier = Modifier.width(14.dp))
                     Text("引用回复", fontSize = 15.sp, color = QQBlue)
+                }
+                if (msg.isFromSelf) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clickable {
+                                onRecallMessage(msg)
+                                selectedMessage = null
+                            }
+                            .padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Undo, contentDescription = null, tint = QQOwnerGold)
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Text("撤回消息 (Recall)", fontSize = 15.sp, color = QQOwnerGold)
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(

@@ -73,10 +73,24 @@ data class ChannelMessageDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class MediaInfoDto(
+    @Json(name = "file_info") val fileInfo: String
+)
+
+@JsonClass(generateAdapter = true)
+data class MarkdownPayloadDto(
+    val content: String? = null,
+    @Json(name = "custom_template_id") val customTemplateId: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class SendV2MessageRequest(
-    val content: String,
-    @Json(name = "msg_type") val msgType: Int = 0,
+    val content: String? = null,
+    @Json(name = "msg_type") val msgType: Int = 0, // 0=text, 2=markdown, 3=ark, 4=embed, 7=media
+    val markdown: MarkdownPayloadDto? = null,
+    val media: MediaInfoDto? = null,
     @Json(name = "msg_id") val msgId: String? = null,
+    @Json(name = "event_id") val eventId: String? = null,
     @Json(name = "msg_seq") val msgSeq: Int? = null
 )
 
@@ -87,9 +101,26 @@ data class SendV2MessageResponse(
 )
 
 @JsonClass(generateAdapter = true)
+data class UploadMediaRequest(
+    @Json(name = "file_type") val fileType: Int, // 1=image, 2=video, 3=voice, 4=file
+    val url: String,
+    @Json(name = "srv_send_msg") val srvSendMsg: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class UploadMediaResponse(
+    @Json(name = "file_uuid") val fileUuid: String = "",
+    @Json(name = "file_info") val fileInfo: String = "",
+    val ttl: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
 data class SendChannelMessageRequest(
-    val content: String,
-    @Json(name = "msg_id") val msgId: String? = null
+    val content: String? = null,
+    val markdown: MarkdownPayloadDto? = null,
+    val image: String? = null,
+    @Json(name = "msg_id") val msgId: String? = null,
+    @Json(name = "event_id") val eventId: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -103,6 +134,25 @@ data class CreateDmResponse(
     @Json(name = "guild_id") val guildId: String = "",
     @Json(name = "channel_id") val channelId: String = "",
     @Json(name = "create_time") val createTime: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class InteractionResponseRequest(
+    val code: Int = 0 // 0=success, 1=error, 2=frequency limit
+)
+
+data class HeartbeatStatus(
+    val isKeepAliveActive: Boolean = false,
+    val isForegroundServiceRunning: Boolean = false,
+    val intervalMs: Long = 41250L,
+    val lastSentAt: Long = 0L,
+    val lastAckAt: Long = 0L,
+    val latencyMs: Long = -1L,
+    val heartbeatCount: Long = 0L,
+    val missedAckCount: Int = 0,
+    val reconnectAttempts: Int = 0,
+    val lastSeq: Long = 0L,
+    val sessionId: String = ""
 )
 
 sealed interface GatewayConnectionState {
@@ -124,6 +174,7 @@ data class GatewayLogEntry(
 
 sealed interface QQGatewayEvent {
     data class Ready(val sessionId: String, val botUser: UserDto) : QQGatewayEvent
+    data class HeartbeatAck(val seq: Long, val latencyMs: Long) : QQGatewayEvent
     data class C2CMessage(
         val msgId: String,
         val userOpenId: String,
@@ -157,5 +208,13 @@ sealed interface QQGatewayEvent {
         val timestamp: String
     ) : QQGatewayEvent
     data class FriendAdded(val userOpenId: String) : QQGatewayEvent
+    data class FriendDeleted(val userOpenId: String) : QQGatewayEvent
     data class GroupAdded(val groupOpenId: String) : QQGatewayEvent
+    data class GroupRemoved(val groupOpenId: String) : QQGatewayEvent
+    data class InteractionCreated(
+        val interactionId: String,
+        val scene: String,
+        val chatType: Int,
+        val buttonId: String
+    ) : QQGatewayEvent
 }

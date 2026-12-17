@@ -15,6 +15,8 @@ import com.example.data.SessionPreferences
 import com.example.data.SessionState
 import com.example.qqsdk.GatewayConnectionState
 import com.example.qqsdk.GatewayLogEntry
+import com.example.qqsdk.HeartbeatStatus
+import com.example.qqsdk.QQHeartbeatService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +41,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SessionState())
 
     val connectionState: StateFlow<GatewayConnectionState> = repository.connectionState
+    val heartbeatStatus: StateFlow<HeartbeatStatus> = repository.heartbeatStatus
     val gatewayLogs: StateFlow<List<GatewayLogEntry>> = repository.gatewayLogs
 
     val conversations: StateFlow<List<ConversationEntity>> = repository.conversations
@@ -142,6 +145,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.deleteMessage(messageId) }
     }
 
+    fun recallMessage(conversationId: String, message: MessageEntity) {
+        viewModelScope.launch { repository.recallMessage(conversationId, message) }
+    }
+
+    fun triggerManualHeartbeat() {
+        repository.triggerManualHeartbeat()
+    }
+
+    fun setKeepAliveService(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setKeepAliveEnabled(enabled)
+            val ctx = getApplication<Application>()
+            if (enabled) {
+                QQHeartbeatService.start(ctx)
+            } else {
+                QQHeartbeatService.stop(ctx)
+            }
+        }
+    }
+
     fun openC2CChat(contact: ContactEntity, onOpened: (String) -> Unit) {
         viewModelScope.launch {
             val id = repository.openOrCreateC2CChat(contact)
@@ -212,6 +235,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logout(onDone: () -> Unit = {}) {
         viewModelScope.launch {
+            QQHeartbeatService.stop(getApplication())
             repository.logout()
             onDone()
         }

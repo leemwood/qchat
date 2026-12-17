@@ -20,22 +20,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.NetworkPing
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.qqsdk.GatewayConnectionState
 import com.example.qqsdk.GatewayLogEntry
+import com.example.qqsdk.HeartbeatStatus
 import com.example.ui.theme.QQBlue
 import com.example.ui.theme.QQBusyOrange
 import com.example.ui.theme.QQOnlineGreen
@@ -46,7 +48,9 @@ import java.util.Locale
 @Composable
 fun GatewayLogsScreen(
     connectionState: GatewayConnectionState,
+    heartbeatStatus: HeartbeatStatus,
     logs: List<GatewayLogEntry>,
+    onTriggerHeartbeat: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -78,16 +82,23 @@ fun GatewayLogsScreen(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    val rtt = if (heartbeatStatus.latencyMs >= 0L) " · ${heartbeatStatus.latencyMs}ms" else ""
                     Text(
                         text = when (connectionState) {
-                            is GatewayConnectionState.Connected -> "在线 · ${connectionState.botName}"
-                            is GatewayConnectionState.DemoMode -> "本地沙盒体验模式"
+                            is GatewayConnectionState.Connected -> "在线 · ${connectionState.botName}$rtt · 心跳 #${heartbeatStatus.heartbeatCount}"
+                            is GatewayConnectionState.DemoMode -> "沙盒保活$rtt · 心跳 #${heartbeatStatus.heartbeatCount}"
+                            is GatewayConnectionState.Reconnecting -> "重连中 (#${heartbeatStatus.reconnectAttempts}) · ${connectionState.reason}"
                             is GatewayConnectionState.Error -> "异常：${connectionState.message}"
                             else -> "未连接"
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                TextButton(onClick = onTriggerHeartbeat) {
+                    Icon(Icons.Filled.NetworkPing, contentDescription = null, tint = QQBlue, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Ping", color = QQBlue, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -81,6 +81,7 @@ fun HomeShellScreen(
 ) {
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
+    val heartbeatStatus by viewModel.heartbeatStatus.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val friendGroups by viewModel.friendGroups.collectAsStateWithLifecycle()
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
@@ -141,6 +142,7 @@ fun HomeShellScreen(
                         title = tabs[selectedTab].title,
                         session = session,
                         connectionState = connectionState,
+                        heartbeatStatus = heartbeatStatus,
                         onAvatarClick = { scope.launch { drawerState.open() } },
                         onAddFriendClick = { showAddFriendDialog = true },
                         onNewGroupClick = { showNewGroupDialog = true },
@@ -272,7 +274,10 @@ fun HomeShellScreen(
                             3 -> MomentsTabScreen(
                                 session = session,
                                 connectionState = connectionState,
+                                heartbeatStatus = heartbeatStatus,
                                 recentLogs = logs,
+                                onTriggerHeartbeat = { viewModel.triggerManualHeartbeat() },
+                                onToggleKeepAliveService = { viewModel.setKeepAliveService(it) },
                                 onNavigateToChannels = { selectedTab = 1 },
                                 onOpenGatewayLogs = onOpenGatewayLogs,
                                 onOpenQrScanner = onOpenQrScanner,

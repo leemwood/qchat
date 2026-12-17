@@ -2,8 +2,10 @@ package com.example.data
 
 import com.example.qqsdk.GatewayConnectionState
 import com.example.qqsdk.GatewayLogEntry
+import com.example.qqsdk.HeartbeatStatus
 import com.example.qqsdk.QQBotSdkClient
 import com.example.qqsdk.QQGatewayEvent
+import com.example.qqsdk.QQSdkProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +20,7 @@ import kotlin.math.abs
 class QQRepository(
     private val db: AppDatabase,
     private val prefs: SessionPreferences,
-    private val sdkClient: QQBotSdkClient = QQBotSdkClient()
+    private val sdkClient: QQBotSdkClient = QQSdkProvider.client
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -29,6 +31,7 @@ class QQRepository(
 
     val sessionFlow: Flow<SessionState> = prefs.sessionFlow
     val connectionState: StateFlow<GatewayConnectionState> = sdkClient.connectionState
+    val heartbeatStatus: StateFlow<HeartbeatStatus> = sdkClient.heartbeatStatus
     val gatewayLogs: StateFlow<List<GatewayLogEntry>> = sdkClient.logs
 
     val conversations: Flow<List<ConversationEntity>> = conversationDao.observeAll()
@@ -215,6 +218,9 @@ class QQRepository(
                             )
                         )
                     }
+                    is QQGatewayEvent.FriendDeleted -> {
+                        contactDao.deleteContact(event.userOpenId)
+                    }
                     is QQGatewayEvent.GroupAdded -> {
                         val convId = "group_${event.groupOpenId}"
                         if (conversationDao.getById(convId) == null) {
@@ -234,6 +240,11 @@ class QQRepository(
                             )
                         }
                     }
+                    is QQGatewayEvent.GroupRemoved -> {
+                        conversationDao.deleteById("group_${event.groupOpenId}")
+                    }
+                    is QQGatewayEvent.HeartbeatAck,
+                    is QQGatewayEvent.InteractionCreated -> Unit
                 }
             }
         }
@@ -525,6 +536,32 @@ class QQRepository(
     suspend fun deleteMessage(messageId: String) {
         messageDao.deleteById(messageId)
     }
+
+    suspend fun recallMessage(conversationId: String, message: MessageEntity) {
+        val conv = conversationDao.getById(conversationId)
+        val session = prefs.sessionFlow.first()
+        val serverId = message.serverMsgId
+        if (!session.isDemoMode && conv != null && !serverId.isNullOrBlank()) {
+            when (conv.type) {
+                "C2C" -> sdkClient.recallC2CMessage(conv.targetId, serverId)
+                "GROUP" -> sdkClient.recallGroupMessage(conv.targetId, serverId)
+                "CHANNEL" -> sdkClient.recallChannelMessage(conv.targetId, serverId)
+            }
+        }
+        messageDao.upsert(
+            message.copy(
+                content = "[你撤回了一条消息]",
+                imageUri = null,
+                quoteContent = null
+            )
+        )
+    }
+
+    fun triggerManualHeartbeat() {
+        sdkClient.triggerManualHeartbeat()
+    }
+
+    suspend fun setKeepAliveEnabled(enabled: Boolean) = prefs.setKeepAliveEnabled(enabled)
 
     suspend fun toggleGroupExpanded(group: FriendGroupEntity) {
         contactDao.setGroupExpanded(group.id, !group.isExpanded)
